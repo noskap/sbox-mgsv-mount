@@ -1,6 +1,6 @@
 // Fox Engine (Metal Gear Solid V) ground: up to eight ground materials mixed by the weights painted on the terrain.
 // Each material has the game's three textures as they are stored (see fox.shader): colour "_bsm", normal "_nrm" (x in
-// alpha, y in green, growing along +V) and specular "_srm" (red specular, green roughness).
+// alpha, y in green, growing against +V) and specular "_srm" (red specular, green roughness).
 // Uv is in texture repeats, U along s&box +Y (the game's east) and V along +X (its south).
 import sbox.surface.v1;
 import fox_wet;
@@ -107,7 +107,7 @@ public struct FoxGround : ISurface
 		float3 b = cross( t, n );
 		float3 bump = normalize( normal / total );
 		o.Albedo = color / total;
-		o.Normal = normalize( t * bump.x + b * bump.y + n * bump.z );
+		o.Normal = normalize( t * bump.x - b * bump.y + n * bump.z );
 		o.Roughness = specular.g / total;
 		o.Metalness = 0;
 		o.SpecularScale = specular.r / total;

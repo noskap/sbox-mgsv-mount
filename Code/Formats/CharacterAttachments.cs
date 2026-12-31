@@ -512,6 +512,8 @@ namespace FoxEngine.Formats
 
 			// The model's default textures, as the builder swaps them
 			if ( own != null )
+			{
+				for ( int b = firstBatch; b < geometry.Batches.Count; b++ ) geometry.Batches[b].Mesh.Surface.ApplyShine( own );
 				foreach ( var swap in own.Textures )
 				{
 					if ( swap.Role == null || swap.Source == null ) continue;
@@ -524,6 +526,7 @@ namespace FoxEngine.Formats
 						piece.TextureSwaps++;
 					}
 				}
+			}
 		}
 
 		/// <summary>Every connection point seen has scale (1, 1, 1); the model is drawn at its own size.</summary>

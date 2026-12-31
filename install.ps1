@@ -100,7 +100,7 @@ try {
 		"`tpublic static readonly Dictionary<string, string> Packed = new()",
 		"`t{"
 	)
-	foreach ($name in 'qar_dictionary.txt', 'gzs_dictionary.txt', 'fpk_dictionary.txt') {
+	foreach ($name in 'qar_dictionary.txt', 'gzs_dictionary.txt', 'fpk_dictionary.txt', 'mesh_group_dictionary.txt') {
 		$lines += "`t`t[`"dictionary/$name`"] = `"$(Pack (Join-Path $dictionary $name))`","
 	}
 	foreach ($name in 'local/survive_wwnames.txt', 'local/tpp_wwnames.txt') {

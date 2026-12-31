@@ -111,6 +111,9 @@ namespace FoxEngine.Formats
 		public const string GzsDictionary = "dictionary/gzs_dictionary.txt";
 		public const string FpkDictionary = "dictionary/fpk_dictionary.txt";
 
+		/// <summary>Names of models' mesh groups, which The Phantom Pain's models only have hashes of.</summary>
+		public const string MeshGroupDictionary = "dictionary/mesh_group_dictionary.txt";
+
 		/// <summary>Names TPP archive entries from the QAR dictionary. Returns how many were named.</summary>
 		public static int NameTppEntries( IFoxArchive archive, NameDictionary names )
 		{

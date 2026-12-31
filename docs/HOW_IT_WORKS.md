@@ -176,8 +176,18 @@ backup exists, so mods don't leak into the mount. See `docs/STAGE0_RESEARCH.md`.
   line breaks, `%d` and tags; `Plain(text)` turns a button glyph `<I=G=HOLD>` into `[HOLD]` and keeps a coloured
   run's words. `LANG_PROBE=1` checks the equip menu's labels in every language.
 - **Materials:** the mount's own shader (`Assets/shaders/fox.shader`) reads the game's colour (`_bsm`), normal
-  (`_nrm`, x in alpha, y in green) and specular (`_srm`: red specular, green roughness, blue metalness) textures as
-  stored. Cut-out, alpha-blended, additive, two-sided and unlit surfaces follow the mesh's render flags.
+  (`_nrm`, x in alpha, y in green) and specular (`_srm`: red specular, green roughness, blue how clearly metal mirrors
+  its surroundings) textures as stored. Cut-out, alpha-blended, additive, two-sided and unlit surfaces follow the mesh's
+  render flags.
+  - **Metal** (since 2026-12-31, not yet seen in s&box): from the game's own table (`MaterialTable`,
+    `material_params.fmtt`, 256 entries), which every material picks from by number (`MatParamIndex_0` to `_3`): how much
+    it reflects head on, in what colour, and how metallic it is. A material with several entries has a map of where each
+    goes (`MatParamMap_Tex_LIN`). The shader lights with that colour (`Shade`), so it is separate from the base colour.
+    About 3% of TPP's materials start with a metal entry. Survive uses its own table (`/Assets/ssd/`). A default form
+    variation can change the entries; material groups (weapon paints, coats) only swap textures so far. Decals are never
+    metal.
+  - **Normal maps** have green growing up the image in all three games, props, people, ground and decals alike (measured:
+    the slopes of a height map only agree that way round). The mount's second tangent runs down it, so the shaders flip green.
   - **Paint layers:** `Layer_Tex_SRGB` through `LayerMask_Tex_LIN` (mask in red), at the layer's own UV repeat and shift:
     `LayerMul` techniques multiply (`base × lerp( 1, layer, mask )`), `LayerBl` ones blend (`lerp( base, layer, mask )`).
     Layers and masks on the second UV set ("_NrmUV_", "_NrmLyMskUV_", "_MaskUV_" techniques) read it through
@@ -185,13 +195,17 @@ backup exists, so mods don't leak into the mount. See `docs/STAGE0_RESEARCH.md`.
   - **Form variations:** the game dresses many models at runtime (animal coats, weapon paint, horse gear). The TPP mount
     reads every `.fv2` and applies each model's default variation (its `default/` file, else the closest name in the
     mirrored `fova` folder; 438 models). GZ needs none.
-  - **Eyes** (`fox_3ddf_eye`, since 2026-12-19, not yet seen in s&box): the iris ("Base_Tex2_SRGB", including the
-    face's eye-colour choice) is drawn over the eyeball's dark placeholder disc at 1.7× (pupils lined up), masked by
-    the cornea's height map ("LensHeight_Tex_LIN"); eyes are never metal (their specular map's blue channel, about
-    0.87 everywhere, made them draw near black before). The sclera keeps its stored colour (a light beige); the
-    eye's reflection map, lens parallax and material parameters are not used.
-  - Not used yet: detail normals, dirt and blood, and the game's material-parameter tables. Missing textures fall back
+  - **Eyes** (`fox_3ddf_eye`, not yet seen in s&box): the iris ("Base_Tex2_SRGB", including the face's eye-colour
+    choice) is drawn over the eyeball's dark placeholder disc, masked by the cornea's height map ("LensHeight_Tex_LIN")
+    and slid behind it as the view moves ("HeightScale"), as the game's own shader does. The painted reflection
+    ("ViewReflection_Tex_LIN") shows only in light that reaches the eye; the game adds it in the dark too. The sclera
+    keeps its stored colour (a light beige). Eyes are never metal.
+  - Not used yet: detail normals, dirt and blood. Missing textures fall back
     to white / flat / mid-rough. Textures are loaded at most 2048 px across.
+- **Parts** (since 2026-12-31, not yet seen in s&box): a prop made of several mesh groups has each as a body group, the
+  ones the game hides included (broken, lit or alternative versions). The first choice is how the game draws it, the second
+  the opposite. s&box has room for 31; hidden ones go first. Collision and weight stay those of the default parts. Names
+  are the game's where known (`mesh_group_dictionary.txt`), else `group_` and a number.
 - **Collision and weight:** one convex hull of the solid surface for props up to 100 in long; bigger ones get surface
   slabs (as in the Fallout 3 mount) so doorways and truck beds stay open. Bullets hit the exact surface. Weight is the
   hull's volume times a density guessed from the name (hollow props 150 kg/m³, wood 250, metal containers and drums

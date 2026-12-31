@@ -60,6 +60,7 @@ namespace FoxEngine.Formats
 				indices = new List<int>();
 				foreach ( var batch in geometry.Batches )
 				{
+					if ( !geometry.IsShown( batch ) ) continue;
 					int first = points.Count;
 					points.AddRange( batch.Positions );
 					foreach ( int index in batch.Indices ) indices.Add( first + index );

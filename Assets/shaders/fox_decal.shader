@@ -24,9 +24,11 @@ public struct FoxDecal : ISurface
 		float3 specular = i.Sample( Specular, i.Uv ).rgb;
 		o.Albedo = color.rgb;
 		o.Opacity = color.a * i.Uv2.x;
-		o.Normal = i.ToWorld( ComputeNormalFromRGTexture( i.Sample( Normal, i.Uv ).ag ) );
+		// Green grows up the image, the second tangent down it (see fox.shader)
+		o.Normal = i.ToWorld( ComputeNormalFromRGTexture( i.Sample( Normal, i.Uv ).ag ) * float3( 1, -1, 1 ) );
 		o.Roughness = specular.g;
-		o.Metalness = specular.b;
+		// Blue isn't metalness, and nothing says which entry of the material table a decal has
+		o.Metalness = 0;
 		o.SpecularScale = specular.r;
 		if ( Wet ) WetSurface( i, o, Roofs, RoofArea );
 	}

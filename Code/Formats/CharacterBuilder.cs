@@ -488,8 +488,10 @@ namespace FoxEngine.Formats
 			geometry.Min = geometry.IsEmpty ? Vector3.Zero : min;
 			geometry.Max = geometry.IsEmpty ? Vector3.Zero : max;
 
-			// Texture swaps, in order: a later variation's texture wins
+			// Texture swaps and material table entries, in order: a later variation's wins
 			foreach ( var change in changes )
+			{
+				foreach ( var batch in batches.Values ) batch.Mesh.Surface.ApplyShine( change );
 				foreach ( var swap in change.Textures )
 				{
 					if ( swap.Role == null ) continue;
@@ -507,6 +509,7 @@ namespace FoxEngine.Formats
 						piece.TextureSwaps++;
 					}
 				}
+			}
 		}
 
 		/// <summary>

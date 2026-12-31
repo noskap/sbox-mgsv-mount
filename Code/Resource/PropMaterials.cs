@@ -58,6 +58,9 @@ internal sealed class MaterialScope
 /// additive ("F_ADDITIVE"), two-sided ("F_RENDER_BACKFACES"), and unlit for the game's "constant" shaders.
 /// </para>
 /// <para>
+/// What a surface reflects, and whether it is metal, comes from the game's table (<see cref="FoxMount.Shines"/>).
+/// </para>
+/// <para>
 /// Layered materials ("F_LAYERED") also get the paint layer, its mask and the layer's UV transform; see
 /// <see cref="PropSurface"/>. A material with a layer but no mask slot takes the layer everywhere (D-Dog's and the
 /// prisoners' skin techniques have none); a layer or mask the game lacks, or one meant for the second UV set, which
@@ -77,11 +80,14 @@ internal sealed class PropMaterials( FoxMount mount )
 	/// <summary>The textures a surface has, found but not loaded, and what tells its material from others.</summary>
 	sealed class Found
 	{
-		public FtexSource Color, Normal, Specular, Layer, LayerMask, Iris, Lens;
+		public FtexSource Color, Normal, Specular, Layer, LayerMask, Iris, Lens, Reflection, ShineMap;
 		public bool Layered;
 		public string Key;
 
-		public IEnumerable<FtexSource> All => new[] { Color, Normal, Specular, Layered ? Layer : null, Layered ? LayerMask : null, Iris, Lens }.Where( s => s is not null );
+		/// <summary>The material table's entry for each quarter of <see cref="ShineMap"/>'s range (<see cref="PropSurface.Shine"/>).</summary>
+		public int[] Shines;
+
+		public IEnumerable<FtexSource> All => new[] { Color, Normal, Specular, Layered ? Layer : null, Layered ? LayerMask : null, Iris, Lens, Reflection, ShineMap }.Where( s => s is not null );
 	}
 
 	/// <summary>On a worker: the textures a surface's material will want, none when the level has that material.</summary>
@@ -113,19 +119,29 @@ internal sealed class PropMaterials( FoxMount mount )
 			layered = layer is not null && ( surface.LayerMask is null || layerMask is not null );
 		}
 		// An eye: the iris over the eyeball's placeholder disc, where the cornea's height map is (see PropSurface.Eye)
-		FtexSource iris = null, lens = null;
+		FtexSource iris = null, lens = null, reflection = null;
 		if ( surface.Eye )
 		{
 			iris = surface.Override( "Base_Tex2_SRGB" ) ?? library.Find( surface.Iris, package );
 			lens = surface.Override( "LensHeight_Tex_LIN" ) ?? library.Find( surface.Lens, package );
 			if ( iris is null || lens is null ) iris = lens = null;
+			reflection = surface.Override( "ViewReflection_Tex_LIN" ) ?? library.Find( surface.Reflection, package );
+		}
+		// Several entries of the material table, and the map that says where each goes; without it, the first everywhere
+		var shines = new[] { surface.Shine( 0 ), surface.Shine( 1 ), surface.Shine( 2 ), surface.Shine( 3 ) };
+		FtexSource shineMap = null;
+		if ( shines.Any( s => s != shines[0] ) )
+		{
+			shineMap = surface.Override( "MatParamMap_Tex_LIN" ) ?? library.Find( surface.ShineMap, package );
+			if ( surface.ShineMap is not null && shineMap is null ) problems.Add( $"material map {Describe( surface.ShineMap )} not found" );
+			if ( shineMap is null ) Array.Fill( shines, shines[0] );
 		}
 		var uv = surface.LayerUv;
 		var layerKey = layered ? $"{layer.Key}|{layerMask?.Key}|{(int)surface.LayerMode}|{uv.X}|{uv.Y}|{uv.Z}|{uv.W}|{surface.LayerOnSecondUv}|{surface.MaskOnSecondUv}|{surface.MaskInBlue}" : "";
 
-		var key = $"{color?.Key}|{normal?.Key}|{specular?.Key}|{(int)surface.Blend}|{surface.TwoSided}|{surface.Unlit}|{surface.Emissive}|{surface.SelfColor}|{layerKey}|{surface.Eye}|{iris?.Key}|{lens?.Key}|{sway}|{surface.Water}";
+		var key = $"{color?.Key}|{normal?.Key}|{specular?.Key}|{(int)surface.Blend}|{surface.TwoSided}|{surface.Unlit}|{surface.Emissive}|{surface.SelfColor}|{layerKey}|{surface.Eye}|{iris?.Key}|{lens?.Key}|{reflection?.Key}|{surface.LensScale}|{string.Join( ",", shines )}|{shineMap?.Key}|{sway}|{surface.Water}";
 		// A level's own stay with the level: its loader holds what draws with them
-		return new Found { Color = color, Normal = normal, Specular = specular, Layer = layer, LayerMask = layerMask, Iris = iris, Lens = lens, Layered = layered, Key = key };
+		return new Found { Color = color, Normal = normal, Specular = specular, Layer = layer, LayerMask = layerMask, Iris = iris, Lens = lens, Reflection = reflection, ShineMap = shineMap, Shines = shines, Layered = layered, Key = key };
 	}
 
 	public Material Get( PropSurface surface, PackageInfo package, List<string> problems, RainOnMap rain = null, Vector4 sway = default, MaterialScope scope = null )
@@ -170,7 +186,7 @@ internal sealed class PropMaterials( FoxMount mount )
 		material.Set( "g_tColor", Load( color, problems ) ?? Texture.White );
 		// x in alpha, y in green: 128 in both is a flat surface
 		material.Set( "g_tNormal", Load( normal, problems ) ?? Flat( "normal", new Color32( 128, 128, 128, 128 ) ) );
-		// No specular map: some shine, fairly rough, not metal
+		// No specular map: some shine, fairly rough
 		material.Set( "g_tSpecular", Load( specular, problems ) ?? Flat( "specular", new Color32( 128, 170, 0, 255 ) ) );
 		// No layer: white over a black mask leaves the base as it is in either mode
 		var layerTexture = layered ? Load( layer, problems ) : null;
@@ -184,8 +200,17 @@ internal sealed class PropMaterials( FoxMount mount )
 		material.Set( "g_bHasIris", iris is not null );
 		material.Set( "g_tIris", ( iris is not null ? Load( iris, problems ) : null ) ?? Texture.White );
 		material.Set( "g_tLensHeight", ( lens is not null ? Load( lens, problems ) : null ) ?? Flat( "black", new Color32( 0, 0, 0, 255 ) ) );
-		material.Set( "g_flIrisScale", PropSurface.IrisScale );
-		material.Set( "g_flNormalGreen", 1f );
+		material.Set( "g_flLensScale", surface.LensScale );
+		material.Set( "g_tReflection", ( found.Reflection is not null ? Load( found.Reflection, problems ) : null ) ?? Flat( "black", new Color32( 0, 0, 0, 255 ) ) );
+		var shineMap = found.ShineMap is not null ? Load( found.ShineMap, problems ) : null;
+		material.Set( "g_bManyShines", shineMap is not null );
+		material.Set( "g_tShineMap", shineMap ?? Flat( "black", new Color32( 0, 0, 0, 255 ) ) );
+		for ( int i = 0; i < 4; i++ )
+		{
+			var shine = mount.Shines?[found.Shines[i]] ?? MaterialTable.Plain;
+			material.Set( $"g_vShine{i}", new Vector4( shine.X, shine.Y, shine.Z, shine.W ) );
+		}
+		material.Set( "g_flNormalGreen", -1f );
 		material.Set( "g_flAlphaTestReference", 0.5f );
 		if ( rain is null ) material.Set( "g_bWet", false );
 		else rain.Set( material );

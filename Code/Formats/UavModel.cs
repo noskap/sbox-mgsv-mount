@@ -233,12 +233,15 @@ namespace FoxEngine.Formats
 				var choices = ChoicesOf( model, mesh.MeshGroup );
 				var surface = PropSurface.Of( model, mesh );
 				if ( own != null )
+				{
+					surface.ApplyShine( own );
 					foreach ( var swap in own.Textures )
 					{
 						if ( swap.Source == null || swap.Role == null || swap.Material != surface.Material ) continue;
 						if ( surface.Overrides == null ) surface.Overrides = new Dictionary<string, FtexSource>();
 						surface.Overrides[swap.Role] = swap.Source;
 					}
+				}
 				string key = surface.Key + ( choices == null ? "" : "|" + string.Join( ",", choices ) );
 				if ( !batches.TryGetValue( key, out var batch ) )
 				{

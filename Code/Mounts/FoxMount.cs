@@ -96,6 +96,41 @@ public abstract class FoxMount : BaseGameMount
 		return Files is { } files && files.TryGet( path, out var location ) ? location.Read() : null;
 	}
 
+	/// <summary>How the game's materials shine, read on first use; null (with a warning) when it can't be read: nothing is metal then.</summary>
+	internal MaterialTable Shines
+	{
+		get
+		{
+			lock ( shinesLock )
+			{
+				if ( shinesRead || Files is null ) return shines;
+				shinesRead = true;
+				try
+				{
+					shines = MaterialTable.Read( Files, Game );
+					if ( shines is null ) Log.Warning( $"{LogName}: the game's material table isn't in its archives; nothing will look metal" );
+				}
+				catch ( Exception e )
+				{
+					Log.Warning( e, $"{LogName}: couldn't read the game's material table; nothing will look metal" );
+				}
+				return shines;
+			}
+		}
+	}
+	MaterialTable shines;
+	bool shinesRead;
+	readonly object shinesLock = new();
+
+	/// <summary>Names of mesh groups, for The Phantom Pain's and Survive's models. Only props' parts are named with them (<see cref="PropLoader"/>).</summary>
+	internal static FmdlNames MeshGroupNames => meshGroupNames.Value;
+	static readonly Lazy<FmdlNames> meshGroupNames = new( () =>
+	{
+		var names = new FmdlNames();
+		names.AddRange( Dictionaries.Lines( GameLayout.MeshGroupDictionary ) );
+		return names;
+	} );
+
 	readonly Dictionary<string, FtexLoader> textureLoaders = new();
 	readonly PropMaterials materials;
 
@@ -396,6 +431,7 @@ public abstract class FoxMount : BaseGameMount
 		lock ( readAhead ) readAhead.Clear();
 		Characters = null;
 		lock ( motionsLock ) motions = null;
+		lock ( shinesLock ) { shines = null; shinesRead = false; }
 		IndexStamp = null;
 		Textures = null;
 		Variations = null;
